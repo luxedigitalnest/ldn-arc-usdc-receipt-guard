@@ -29,3 +29,6 @@ test('bad block hash rejected',()=>{let r=receipt();r.blockHash='bad';assert.thr
 test('removed log ignored',()=>{let r=receipt();r.logs=[{...transfer(),removed:true}];assert.equal(inspect(r).transferCount,0)});
 test('empty logs accepted',()=>{let r=receipt();r.logs=[];assert.equal(inspect(r).transferCount,0)});
 test('nonpayment scope is explicit',()=>assert.match(inspect().limitations,/not money/));
+
+test('offline receipt explicitly unauthenticated',()=>assert.match(inspect().chainIdEvidence,/not independently authenticated/));
+test('live network evidence explicitly identified',()=>assert.match(inspect(receipt(),{networkVerified:true}).chainIdEvidence,/eth_chainId/));
