@@ -1,0 +1,1 @@
+# ldn-arc-usdc-receipt-guard
