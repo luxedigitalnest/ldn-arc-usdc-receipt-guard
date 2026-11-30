@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>Arc Receipt Guard | LuxeDigitalNest</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color-scheme:light dark}body{max-width:980px;margin:auto;padding:2rem 1rem}h1{font-size:clamp(2rem,4vw,3rem)}header p{max-width:52rem}textarea,input,button{box-sizing:border-box;font:inherit}textarea{width:100%;min-height:220px;padding:1rem;border-radius:.6rem}input{width:100%;padding:.75rem;border-radius:.5rem}button{padding:.75rem 1.3rem;cursor:pointer;margin:.3rem .3rem .3rem 0}main{display:grid;gap:1.4rem}section{border:1px solid #8886;border-radius:1rem;padding:1.25rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:450px;overflow:auto;background:Canvas;padding:1rem;border:1px solid #8886;border-radius:.5rem}a{overflow-wrap:anywhere}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #3273dc;outline-offset:3px}.notice{border-left:4px solid #d98419;padding-left:1rem}small{color:GrayText}
+</style></head>
+<body><header><p><strong>LuxeDigitalNest · open-source developer tool</strong></p><h1>Arc USDC Receipt Guard</h1>
+<p>Inspect official Arc testnet transaction receipts without connecting a wallet or moving funds. The verifier parses only the native EIP-7708 USDC Transfer emitter (18 decimals), not duplicate ERC-20-interface events.</p>
+<p class="notice"><strong>Safety:</strong> testnet USDC is not redeemable cash. A successful chain receipt does not establish an off-chain payment, invoice satisfaction or project reward.</p></header>
+<main><section><h2>Read-only RPC lookup</h2>
+<label for="hash">Transaction hash (0x + 64 hexadecimal characters)</label><input id="hash" spellcheck="false" autocomplete="off" placeholder="0x...">
+<p><button id="lookup">Fetch public testnet receipt</button><small>Uses the official <code>rpc.testnet.arc.io</code> endpoint. Browser cross-origin policy or rate limits may prevent fetching. No signed transactions are sent.</small></p></section>
+<section><h2>Offline receipt analysis</h2>
+<p>Paste a JSON-RPC <code>eth_getTransactionReceipt</code> result. This runs in your browser and does not upload pasted content.</p>
+<label for="receipt">Receipt JSON</label><textarea id="receipt" placeholder='{"transactionHash":"0x...","status":"0x1","logs":[]}' spellcheck="false"></textarea>
+<p><button id="analyze">Analyze pasted receipt</button><button id="reset">Clear</button></p></section>
+<section aria-live="polite" aria-atomic="true"><h2>Verification result</h2><p id="status">No receipt inspected yet.</p><pre id="result" tabindex="0">No data</pre></section></main>
+<footer><p>Read-only tool. No secrets, wallet signatures, trades or third-party analytics. Source and tests: <a href="https://github.com/luxedigitalnest/ldn-arc-usdc-receipt-guard">GitHub repository</a>. Protocol details: <a href="https://docs.arc.io/integrate/infrastructure/indexing-events">official Arc event indexing docs</a>.</p></footer>
+<script type="module">
+import {inspectReceipt,ARC_CHAIN_ID} from './verifier.mjs';
+const $=id=>document.getElementById(id);
+function render(ok,data){$('status').textContent=ok?'Receipt parsed; inspect the scope and limitations below.':'Could not verify this receipt: '+String(data.message||data);$('result').textContent=ok?JSON.stringify(data,null,2):'No verified transfer result';}
+function analyze(value,expectedHash){try{let raw=JSON.parse(value);let receipt=raw?.result??raw;render(true,inspectReceipt(receipt,{expectedHash}));}catch(e){render(false,e);}}
+$('analyze').addEventListener('click',()=>analyze($('receipt').value));
+$('reset').addEventListener('click',()=>{$('receipt').value='';$('hash').value='';$('status').textContent='Cleared. No receipt inspected yet.';$('result').textContent='No data';});
+$('lookup').addEventListener('click',async()=>{const hash=$('hash').value.trim();if(!/^0x[0-9a-fA-F]{64}$/.test(hash)){render(false,new Error('Enter a 32-byte transaction hash'));return;}
+const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),9000);$('status').textContent='Requesting public receipt…';try{
+const [chainResp,txResp]=await Promise.all([
+fetch('https://rpc.testnet.arc.io',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]}),signal:controller.signal}),
+fetch('https://rpc.testnet.arc.io',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'eth_getTransactionReceipt',params:[hash]}),signal:controller.signal})]);
+if(!chainResp.ok||!txResp.ok)throw new Error('RPC HTTP status '+chainResp.status+'/'+txResp.status);
+const [chain,tx]=await Promise.all([chainResp.json(),txResp.json()]);
+if(chain.error||tx.error)throw new Error('RPC returned an error');
+if(BigInt(chain.result)!==ARC_CHAIN_ID)throw new Error('RPC is not Arc testnet');
+if(!tx.result)throw new Error('Receipt is not available from this endpoint; not proof transaction never happened');
+$('receipt').value=JSON.stringify(tx.result,null,2);analyze($('receipt').value,hash);
+}catch(e){render(false,e)}finally{clearTimeout(timeout)}
+});
+</script></body></html>
