@@ -2,7 +2,7 @@
 
 A free, no-wallet, read-only browser tool for inspecting **Arc testnet** transaction receipts. It parses the canonical **native EIP-7708 USDC Transfer event** from the Arc system emitter (18 decimals), verifies receipt and event identity, and presents exact BigInt amounts without floating point errors.
 
-**Status:** Source + accessible browser interface published; 19 local synthetic tests passed on a reconstruction. The public GitHub CI and hosted Pages deployment must be independently checked. No wallet access or transaction broadcast; no cash or grant awarded. This is a new clean reconstruction of previous Arc receipt-guard work, **not** a byte-identical recovery of the earlier archived ZIP.
+**Status:** Working public GitHub Pages app verified; 19 original tests passed on GitHub Actions, extended to 21 after an explicit provenance regression. The live read-only public Arc RPC recovered the historical third-party testnet receipt cited below. CI for the final 21-test commit should be checked independently. No wallet access or transaction broadcast; no cash or grant awarded. This is a new clean reconstruction of previous Arc receipt-guard work, **not** a byte-identical recovery of the earlier archived ZIP.
 
 ## Why this matters
 
@@ -13,7 +13,7 @@ Official specification: https://docs.arc.io/integrate/infrastructure/indexing-ev
 ## What the product does
 
 - Accepts a read-only pasted JSON-RPC `eth_getTransactionReceipt` result or fetches one using official public testnet RPC `https://rpc.testnet.arc.io` (where browser CORS permits).
-- Requires Arc testnet chain ID **5042002**, successful receipt, valid transaction hash, block hash and hex quantities.
+- Checks Arc testnet chain ID **5042002** during live RPC lookup. In offline paste mode network origin is explicitly **not independently authenticated**; it checks receipt structure, status, hash, event fields and quantities, not trust in a pasted source.
 - Parses only canonical native EIP-7708 USDC Transfer events (18 decimals); validates indexed addresses and each event's transaction/block hashes when present; rejects duplicate log indexes.
 - Does not ask for a wallet, identity, mnemonic, private key, approval or funds; cannot submit any transaction.
 - Uses semantic HTML and live-region feedback for errors.
@@ -37,11 +37,12 @@ An earlier project session inspected this real public *third-party testnet trans
 
 https://explorer.testnet.arc.io/tx/0x168e9f7fd76fd36147ff3257ceb6aa578671e55aeeccca61f61c8cb14abab9c6
 
-The earlier observation was **9.678436 test USDC** on block **74150460**. That does not prove a user's payment, and it may be unavailable from a current RPC due to historical retention. This repository's tests use synthetic samples, not a secretly fetched or fabricated live current receipt.
+On 30 November this site's live Arc testnet RPC read-only lookup independently recovered **9.678436 test USDC** in block **74150460**, counting the native system event once. That does not prove a user's payment, and future RPC access may change due to historical retention. This repository's tests use synthetic samples, not a secretly fetched or fabricated live current receipt.
 
 ## Safety and limitations
 
 - Public testnet only; funds are virtual test assets. No Circle grant or payable reward has been awarded for this tool.
+- Offline pasted JSON is **untrusted input**; its network identity and source are not verified. Only the live lookup checks the RPC's returned chain ID.
 - Valid receipt is evidence only of transaction inclusion/finality as defined by chain; it does not prove invoice satisfaction, off-network settlement, transfer reversibility, recipient identity or economic eligibility.
 - `eth_getTransactionReceipt` alone does not provide authoritative proof of independent source consensus, malicious RPC behavior or current bridge settlement.
 - Browser access to the official RPC may be blocked by CORS, latency, outage or rate limiting. Pasting an independently obtained authorized JSON receipt provides an offline fallback.
