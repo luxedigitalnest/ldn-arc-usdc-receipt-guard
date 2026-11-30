@@ -23,7 +23,7 @@ function decimal18(n) {
   const fraction = (n % factor).toString().padStart(18, '0').replace(/0+$/, '');
   return (n / factor).toString() + (fraction ? '.' + fraction : '');
 }
-export function inspectReceipt(receipt, {chainId = ARC_CHAIN_ID, expectedHash} = {}) {
+export function inspectReceipt(receipt, {chainId = ARC_CHAIN_ID, expectedHash, networkVerified = false} = {}) {
   if(!receipt || typeof receipt !== 'object' || Array.isArray(receipt))
     throw new Error('receipt must be an object');
   const network = typeof chainId === 'bigint' ? chainId : parseQuantity(chainId, 'chain ID');
@@ -58,7 +58,8 @@ export function inspectReceipt(receipt, {chainId = ARC_CHAIN_ID, expectedHash} =
     });
   }
   return {
-    network: 'Arc testnet', chainId: ARC_CHAIN_ID.toString(),
+    network: 'Arc testnet (claimed scope)', chainId: ARC_CHAIN_ID.toString(),
+    chainIdEvidence: networkVerified ? 'Live RPC eth_chainId independently checked' : 'Offline caller-supplied receipt; network origin not independently authenticated',
     transactionHash: hash, blockHash, blockNumber: height.toString(),
     receiptStatus: 'success', transferCount: transfers.length, transfers,
     limitations: 'Native EIP-7708 USDC Transfer events (18 decimals) only. Do not separately count ERC20-interface Transfer events or native value as additional USDC. Testnet assets are not money; a receipt does not prove external payment or payout.'
