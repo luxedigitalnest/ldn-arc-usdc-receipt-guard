@@ -32,3 +32,5 @@ test('nonpayment scope is explicit',()=>assert.match(inspect().limitations,/not 
 
 test('offline receipt explicitly unauthenticated',()=>assert.match(inspect().chainIdEvidence,/not independently authenticated/));
 test('live network evidence explicitly identified',()=>assert.match(inspect(receipt(),{networkVerified:true}).chainIdEvidence,/eth_chainId/));
+
+import './rpc-proof.test.mjs';

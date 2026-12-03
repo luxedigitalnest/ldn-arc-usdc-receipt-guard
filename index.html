@@ -9,7 +9,7 @@
 <p class="notice"><strong>Safety:</strong> testnet USDC is not redeemable cash. A successful chain receipt does not establish an off-chain payment, invoice satisfaction or project reward.</p></header>
 <main><section><h2>Read-only RPC lookup</h2>
 <label for="hash">Transaction hash (0x + 64 hexadecimal characters)</label><input id="hash" spellcheck="false" autocomplete="off" placeholder="0x...">
-<p><button id="lookup">Fetch public testnet receipt</button><small>Uses the official <code>rpc.testnet.arc.io</code> endpoint. Browser cross-origin policy or rate limits may prevent fetching. No signed transactions are sent.</small></p></section>
+<p><button id="lookup">Fetch receipt and verify block membership</button><small>Uses the official <code>rpc.testnet.arc.io</code> endpoint. Browser cross-origin policy or rate limits may prevent fetching. No signed transactions are sent. The same RPC block is checked by height and transaction index; this does not prove independent consensus.</small></p></section>
 <section><h2>Offline receipt analysis</h2>
 <p>Paste a JSON-RPC <code>eth_getTransactionReceipt</code> result. This runs in your browser and does not upload pasted content.</p>
 <label for="receipt">Receipt JSON</label><textarea id="receipt" placeholder='{"transactionHash":"0x...","status":"0x1","logs":[]}' spellcheck="false"></textarea>
@@ -17,23 +17,13 @@
 <section aria-live="polite" aria-atomic="true"><h2>Verification result</h2><p id="status">No receipt inspected yet.</p><pre id="result" tabindex="0">No data</pre></section></main>
 <footer><p>Read-only tool. No secrets, wallet signatures, trades or third-party analytics. Source and tests: <a href="https://github.com/luxedigitalnest/ldn-arc-usdc-receipt-guard">GitHub repository</a>. Protocol details: <a href="https://docs.arc.io/integrate/infrastructure/indexing-events">official Arc event indexing docs</a>.</p></footer>
 <script type="module">
-import {inspectReceipt,ARC_CHAIN_ID} from './verifier.mjs';
+import {inspectReceipt} from './verifier.mjs';
+import {inspectLiveReceipt} from './rpc-proof.mjs';
 const $=id=>document.getElementById(id);
-function render(ok,data){$('status').textContent=ok?'Receipt parsed; inspect the scope and limitations below.':'Could not verify this receipt: '+String(data.message||data);$('result').textContent=ok?JSON.stringify(data,null,2):'No verified transfer result';}
-function analyze(value,expectedHash,networkVerified=false){try{let raw=JSON.parse(value);let receipt=raw?.result??raw;render(true,inspectReceipt(receipt,{expectedHash,networkVerified}));}catch(e){render(false,e);}}
+function render(ok,data){$('status').textContent=ok?(data.rpcEvidence?'Receipt and same-RPC block membership matched; see limitations.':'Offline receipt parsed; source and block membership not verified.'):'Could not verify this receipt: '+String(data.message||data);$('result').textContent=ok?JSON.stringify(data,null,2):'No verified transfer result';}
+function analyze(value){try{let raw=JSON.parse(value);let receipt=raw?.result??raw;render(true,inspectReceipt(receipt));}catch(e){render(false,e);}}
 $('analyze').addEventListener('click',()=>analyze($('receipt').value));
 $('reset').addEventListener('click',()=>{$('receipt').value='';$('hash').value='';$('status').textContent='Cleared. No receipt inspected yet.';$('result').textContent='No data';});
-$('lookup').addEventListener('click',async()=>{const hash=$('hash').value.trim();if(!/^0x[0-9a-fA-F]{64}$/.test(hash)){render(false,new Error('Enter a 32-byte transaction hash'));return;}
-const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),9000);$('status').textContent='Requesting public receipt…';try{
-const [chainResp,txResp]=await Promise.all([
-fetch('https://rpc.testnet.arc.io',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]}),signal:controller.signal}),
-fetch('https://rpc.testnet.arc.io',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'eth_getTransactionReceipt',params:[hash]}),signal:controller.signal})]);
-if(!chainResp.ok||!txResp.ok)throw new Error('RPC HTTP status '+chainResp.status+'/'+txResp.status);
-const [chain,tx]=await Promise.all([chainResp.json(),txResp.json()]);
-if(chain.error||tx.error)throw new Error('RPC returned an error');
-if(BigInt(chain.result)!==ARC_CHAIN_ID)throw new Error('RPC is not Arc testnet');
-if(!tx.result)throw new Error('Receipt is not available from this endpoint; not proof transaction never happened');
-$('receipt').value=JSON.stringify(tx.result,null,2);analyze($('receipt').value,hash,true);
-}catch(e){render(false,e)}finally{clearTimeout(timeout)}
-});
+$('lookup').addEventListener('click',async()=>{const hash=$('hash').value.trim();for(const id of ['lookup','analyze','reset','hash','receipt'])$(id).disabled=true;
+$('status').textContent='Requesting public receipt and block by height.';$('result').textContent='Checking…';try{const {receipt,result}=await inspectLiveReceipt(hash);$('receipt').value=JSON.stringify(receipt,null,2);render(true,result);}catch(e){render(false,e)}finally{for(const id of ['lookup','analyze','reset','hash','receipt'])$(id).disabled=false}});
 </script></body></html>
